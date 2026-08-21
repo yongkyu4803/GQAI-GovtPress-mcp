@@ -1,0 +1,45 @@
+/** 제품 전역 상수. 수치는 PRD §5 및 PLAN §1-6 의 실측치와 일치해야 합니다. */
+
+/** 통합 뷰 이름 (PLAN §3) */
+export const VIEW = "press_releases_unified";
+
+/** 데이터 수집 시작일 (KST). kca 가 가장 이릅니다. */
+export const DATA_START = "2025-11-11";
+
+/** 12개 기관이 모두 갖춰지는 시점. 이전 구간은 기관 간 비교에 쓰면 안 됩니다. */
+export const ALL_AGENCIES_FROM = "2025-12-19";
+
+/**
+ * 신 파이프라인 가동일. 이 날을 기점으로 하루 평균 수집량이 25건 → 55건으로 뜁니다.
+ * 정부 발표량 변화가 아니라 수집 범위 확대입니다. (PRD P4)
+ */
+export const REGIME_CHANGE = "2026-04-21";
+
+/** 수집 정체를 경고로 승격하는 임계일수 (PRD AC-2.2) */
+export const STALE_THRESHOLD_DAYS = 3;
+
+/** 목록성 응답 하단에 항상 붙는 고지 (PRD AC-1.6 / §5-3) */
+export const SCOPE_NOTICE =
+  `수집 범위: ${DATA_START}~ (12개 기관 완비는 ${ALL_AGENCIES_FROM}~). ` +
+  `제목 색인만 제공하며 본문·요약은 포함하지 않습니다 — 내용은 source_url 원문을 확인하세요.`;
+
+/** 검색 응답 전용 고지 (내용 기반 검색으로 오인 방지) */
+export const SEARCH_NOTICE =
+  `검색 대상은 제목뿐입니다. 제목에 없는 단어로는 찾을 수 없으므로, ` +
+  `결과가 없으면 더 일반적인 키워드로 다시 시도하세요.`;
+
+/** 수집 체계 변경 경고 (PRD AC-6.1) */
+export const REGIME_WARNING =
+  `[주의] ${REGIME_CHANGE}에 수집 체계가 변경되었습니다. 이 날짜 전후의 발행량 증가` +
+  `(하루 약 25건 → 55건)는 정부 발표량 변화가 아니라 수집 범위 확대에 따른 것입니다. ` +
+  `이 구간을 걸친 시계열 비교는 유효하지 않습니다.`;
+
+/** 기관 비교 부적절 경고 (PRD AC-6.3) */
+export const PRE_FULL_COVERAGE_WARNING =
+  `[주의] ${ALL_AGENCIES_FROM} 이전 구간이 포함되어 있습니다. 당시에는 12개 기관 중 일부만 ` +
+  `수집 중이었으므로 기관 간 발행량 비교는 부적절합니다.`;
+
+/** department 필터 사용 시 고지 (PRD AC-1.4) */
+export const DEPARTMENT_NOTICE =
+  `[주의] 담당부서(department)는 구 파이프라인 전용 필드라 2026-07-02 이전 보도자료에만 ` +
+  `존재합니다. 이후 자료는 부서 정보가 없어 이 필터에서 제외됩니다.`;
