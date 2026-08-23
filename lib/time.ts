@@ -53,13 +53,6 @@ export function isSaturday(date: string): boolean {
 const DOW_KO = ["일", "월", "화", "수", "목", "금", "토"];
 export const dowKo = (date: string): string => DOW_KO[dayOfWeek(date)];
 
-/** [from, to] 구간의 날짜를 모두 열거합니다. */
-export function eachDay(from: string, to: string): string[] {
-  const out: string[] = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
-  return out;
-}
-
 /** 구간이 특정 기준일을 걸치는지 (경고 발동 조건 판정용) */
 export function spans(from: string, to: string, pivot: string): boolean {
   return from < pivot && to >= pivot;

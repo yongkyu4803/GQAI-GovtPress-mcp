@@ -5,7 +5,9 @@ import { AGENCIES, AGENCY_CODES, getAgency, normalizeAgencies } from "@/lib/agen
 import {
   ALL_AGENCIES_FROM,
   DATA_START,
+  DEPARTMENT_CUTOFF,
   DEPARTMENT_NOTICE,
+  MAX_LATEST_TOTAL,
   PRE_FULL_COVERAGE_WARNING,
   REGIME_CHANGE,
   REGIME_WARNING,
@@ -41,13 +43,36 @@ const agenciesField = z
   .optional()
   .describe(`기관 코드 또는 한글명 목록. 생략하면 전체. 코드: ${AGENCY_CODES.join(", ")}`);
 
-/** 기관 입력을 코드로 정규화하고, 해석 실패분은 경고로 돌려줍니다. */
-function resolveAgencies(input?: string[]): { codes: string[]; notices: string[] } {
+/**
+ * 기관 입력을 코드로 정규화합니다.
+ *
+ * 준 이름이 하나도 해석되지 않으면 `allUnknown` 으로 알립니다 — 이때 빈 코드 배열을 그대로
+ * 필터에 넘기면 조건이 사라져 전체 조회로 *넓어지므로*, 호출부는 조회 전에 중단해야 합니다.
+ */
+function resolveAgencies(input?: string[]): {
+  codes: string[];
+  notices: string[];
+  allUnknown: boolean;
+} {
   const { resolved, unknown } = normalizeAgencies(input);
   const notices = unknown.length
     ? [`[주의] 알 수 없는 기관: ${unknown.join(", ")} — 무시했습니다. 사용 가능한 코드는 press_list_agencies 참조.`]
     : [];
-  return { codes: resolved, notices };
+  return { codes: resolved, notices, allUnknown: Boolean(input?.length) && resolved.length === 0 };
+}
+
+/** 기관을 하나도 해석하지 못했을 때의 응답. 전체 조회로 넓히지 않고 여기서 끝냅니다. */
+function unknownAgencyResult(input: string[]) {
+  const list = AGENCIES.map((a) => `  ${a.code.padEnd(6)} ${a.nameKo}`).join("\n");
+  return textResult(
+    compose(
+      `기관을 인식하지 못했습니다: ${input.join(", ")}\n` +
+        `조건을 무시하고 전체를 조회하면 물어본 것과 다른 결과가 나오므로 여기서 중단합니다.\n\n` +
+        `사용 가능한 기관:\n${list}`,
+      [],
+      false
+    )
+  );
 }
 
 /** 조회 구간이 해석 함정을 건드리면 경고를 답니다. */
@@ -97,19 +122,23 @@ const handler = createMcpHandler(
           agencies: agenciesField,
           from: dateField("조회 시작일").optional(),
           to: dateField("조회 종료일").optional(),
-          department: z.string().optional().describe("담당부서명 부분일치. 2026-07-02 이전 자료에만 존재"),
+          department: z.string().optional().describe(`담당부서명 부분일치. ${DEPARTMENT_CUTOFF} 이전 자료에만 존재`),
           limit: z.number().int().min(1).max(100).default(20).describe("반환 건수 (최대 100)"),
           offset: z.number().int().min(0).default(0).describe("건너뛸 건수 (페이지네이션)"),
         }),
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async ({ query, agencies, from, to, department, limit, offset }) => {
-        const { codes, notices } = resolveAgencies(agencies);
+        const { codes, notices, allUnknown } = resolveAgencies(agencies);
+        if (allUnknown) return unknownAgencyResult(agencies!);
+
         const { rows, total, terms } = await searchReleases({
           query, agencies: codes, from, to, department, limit, offset,
         });
 
-        notices.push(...rangeNotices(from ?? DATA_START, to ?? todayKst()));
+        // rangeNotices 는 붙이지 않습니다 — 두 경고 모두 *발행량 비교*에 대한 것이라
+        // press_stats(FR-6 AC-6.1/6.3)의 몫이고, 목록 조회에는 해당 사항이 없습니다.
+        // from 을 생략하면 DATA_START 로 대체돼 사실상 모든 검색에 무조건 발동하기도 했습니다.
         if (department) notices.push(DEPARTMENT_NOTICE);
         notices.push(SEARCH_NOTICE);
 
@@ -133,7 +162,9 @@ const handler = createMcpHandler(
         title: "최근 보도자료",
         description:
           "최근 N일간 발행된 보도자료를 기관별 상한을 두고 반환합니다. " +
-          "'오늘/최근 정부 발표' 같은 질문에 사용하세요. 응답에 최신 수집일과 정체 경고가 포함됩니다.",
+          "'오늘/최근 정부 발표' 같은 질문에 사용하세요. 응답에 최신 수집일과 정체 경고가 포함됩니다. " +
+          `전체 반환은 ${MAX_LATEST_TOTAL}건까지이며, 넘치면 기관별로 고르게 줄이고 그 사실을 고지합니다 — ` +
+          "더 많이 필요하면 기간·기관을 좁히거나 press_search 로 페이지네이션하세요.",
         inputSchema: z.object({
           agencies: agenciesField,
           days: z.number().int().min(1).max(30).default(1).describe("오늘부터 거슬러 볼 일수"),
@@ -144,20 +175,33 @@ const handler = createMcpHandler(
       async ({ agencies, days, limit_per_agency }) => {
         const today = todayKst();
         const from = addDays(today, -(days - 1));
-        const { codes, notices } = resolveAgencies(agencies);
+        const { codes, notices, allUnknown } = resolveAgencies(agencies);
+        if (allUnknown) return unknownAgencyResult(agencies!);
 
-        const [rows, collection] = await Promise.all([
+        const [{ rows, total, truncated }, collection] = await Promise.all([
           latestReleases({ agencies: codes, from, to: today, limitPerAgency: limit_per_agency }),
           lastCollection(),
         ]);
 
+        if (truncated) {
+          notices.push(
+            `[주의] 조건에 맞는 자료는 ${total}건이지만 응답 크기 상한(${MAX_LATEST_TOTAL}건)에 맞춰 ` +
+            `기관별로 고르게 ${rows.length}건만 실었습니다. 기관별 최신순이라 각 기관의 최근 자료는 ` +
+            `모두 포함되지만 오래된 쪽이 빠졌습니다 — 전부 필요하면 days 를 줄이거나 agencies 로 ` +
+            `기관을 좁히고, 특정 주제라면 press_search 를 쓰세요.`
+          );
+        }
+
         // 신선도 고지 — 상류가 조용히 멈춘 전례가 있어 항상 노출합니다.
-        if (collection?.target_date) {
-          const stale = diffDays(today, collection.target_date);
-          notices.push(`최신 수집 성공일: ${collection.target_date} (${stale}일 전, ${collection.total_items}건 수집)`);
-          if (stale >= STALE_THRESHOLD_DAYS) {
+        // 이 테이블에는 성패 플래그가 없으므로 '성공'이라 부르지 않고 저장 건수를 함께 붙입니다.
+        const staleDays = collection?.target_date ? diffDays(today, collection.target_date) : null;
+        if (collection?.target_date && staleDays !== null) {
+          notices.push(
+            `최신 수집일: ${collection.target_date} (${staleDays}일 전, ${collection.total_items}건 저장)`
+          );
+          if (staleDays >= STALE_THRESHOLD_DAYS) {
             notices.push(
-              `[경고] 수집이 ${stale}일째 정체되어 있습니다. 상류 수집 파이프라인이 멈췄을 수 있으며, ` +
+              `[경고] 수집이 ${staleDays}일째 정체되어 있습니다. 상류 수집 파이프라인이 멈췄을 수 있으며, ` +
               `여기 보이는 자료가 최신이 아닐 수 있습니다. 상세는 press_coverage 로 확인하세요.`
             );
           }
@@ -166,15 +210,29 @@ const handler = createMcpHandler(
         }
 
         if (!rows.length) {
-          const allSat = new Set<string>();
-          for (let d = from; d <= today; d = addDays(d, 1)) if (!isSaturday(d)) allSat.add(d);
-          const body = allSat.size === 0
-            ? `${from} ~ ${today} 구간은 토요일뿐입니다 — 토요일은 발행이 거의 없는 날(하루 평균 1.8건)이라 0건이 정상입니다.`
-            : explainEmpty({ from, to: today, codes, terms: [] });
+          // 0건의 사유는 "발행이 없었다"와 "수집이 안 됐다"가 전혀 다릅니다.
+          // 정체 중이라면 그쪽이 원인이므로 본문 첫 줄에 세웁니다 — 아래 고지에만 두면
+          // 본문을 먼저 읽는 쪽이 "정부 발표가 없었다"로 잘못 요약합니다.
+          const workdays = [];
+          for (let d = from; d <= today; d = addDays(d, 1)) if (!isSaturday(d)) workdays.push(d);
+
+          let body: string;
+          if (staleDays !== null && staleDays >= STALE_THRESHOLD_DAYS) {
+            body =
+              `결과 0건 — 이 구간에 발행이 없었다는 뜻이 아니라, 수집되지 않았습니다.\n` +
+              `  - 수집이 ${staleDays}일째 정체되어 있습니다 (최신 수집일 ${collection!.target_date}). ` +
+              `${from} ~ ${today} 구간은 아직 수집 대상에 들어오지 않았습니다.\n` +
+              `  - 이 시점의 실제 정부 발표 여부는 이 서버로 판단할 수 없습니다. 각 기관 홈페이지를 확인하세요.`;
+          } else if (workdays.length === 0) {
+            body = `${from} ~ ${today} 구간은 토요일뿐입니다 — 토요일은 발행이 거의 없는 날(하루 평균 1.8건)이라 0건이 정상입니다.`;
+          } else {
+            body = explainEmpty({ from, to: today, codes, terms: [] });
+          }
           return textResult(compose(body, notices));
         }
 
-        return textResult(compose(`${from} ~ ${today} 발행분 ${rows.length}건\n${formatList(rows)}`, notices));
+        const count = truncated ? `${rows.length}건 (전체 ${total}건 중)` : `${rows.length}건`;
+        return textResult(compose(`${from} ~ ${today} 발행분 ${count}\n${formatList(rows)}`, notices));
       }
     );
 
@@ -196,6 +254,7 @@ const handler = createMcpHandler(
         if (!id && !source_url) {
           return textResult("id 또는 source_url 중 하나는 반드시 지정해야 합니다.");
         }
+        const bothGiven = Boolean(id && source_url);
         const r = await getRelease({ id, sourceUrl: source_url });
         if (!r) {
           return textResult(
@@ -216,7 +275,9 @@ const handler = createMcpHandler(
         return textResult(
           compose(
             `${lines}\n\n이 서버는 제목 색인만 제공합니다. 본문·요약이 없으므로, 내용을 알려면 위 원문 URL을 확인하세요.`,
-            [],
+            bothGiven
+              ? [`[주의] id 와 source_url 을 함께 주셔서 id 로 조회했습니다 — 위 '원문' 값이 주신 URL 과 다르면 둘이 가리키는 자료가 서로 다릅니다.`]
+              : [],
             false
           )
         );
@@ -237,7 +298,8 @@ const handler = createMcpHandler(
       },
       async ({ date, agencies }) => {
         const target = date ?? addDays(todayKst(), -1);
-        const { codes, notices } = resolveAgencies(agencies);
+        const { codes, notices, allUnknown } = resolveAgencies(agencies);
+        if (allUnknown) return unknownAgencyResult(agencies!);
 
         const [rows, failures] = await Promise.all([
           releasesOn(target, codes),
@@ -312,7 +374,8 @@ const handler = createMcpHandler(
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async ({ from, to, group_by, agencies }) => {
-        const { codes, notices } = resolveAgencies(agencies);
+        const { codes, notices, allUnknown } = resolveAgencies(agencies);
+        if (allUnknown) return unknownAgencyResult(agencies!);
         const rows = await statsBy({ from, to, groupBy: group_by, agencies: codes });
 
         notices.push(...rangeNotices(from ?? DATA_START, to ?? todayKst()));
@@ -358,14 +421,16 @@ const handler = createMcpHandler(
           "지정 구간의 미수집일과 기관별 수집 실패 이력을 반환합니다. " +
           "데이터가 최신인지, 조용히 멈춘 구간이 없는지 확인할 때 사용하세요.",
         inputSchema: z.object({
-          from: dateField("확인 시작일").optional().describe("생략 시 30일 전"),
-          to: dateField("확인 종료일").optional().describe("생략 시 오늘"),
+          from: dateField("확인 시작일").optional().describe("생략 시 종료일로부터 30일 전"),
+          to: dateField("확인 종료일").optional().describe("생략 시 어제 (오늘분은 아직 수집 전일 수 있음)"),
         }),
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async ({ from, to }) => {
         const today = todayKst();
-        const end = to ?? today;
+        // 기본 종료일은 어제입니다 — 오늘분은 그날 수집이 돌기 전이 대부분이라,
+        // today 를 넣으면 정상 운영 중에도 매일 오늘이 "확인 필요"로 잡혀 경고가 무뎌집니다.
+        const end = to ?? addDays(today, -1);
         const start = from ?? addDays(end, -29);
 
         const [missing, failures, collection, legacySuccess] = await Promise.all([
@@ -382,7 +447,7 @@ const handler = createMcpHandler(
 
         parts.push(
           collection?.target_date
-            ? `\n## 최신 수집\n  ${collection.target_date} (${diffDays(today, collection.target_date)}일 전) · ${collection.total_items}건`
+            ? `\n## 최신 수집\n  ${collection.target_date} (${diffDays(today, collection.target_date)}일 전) · ${collection.total_items}건 저장`
             : `\n## 최신 수집\n  확인 불가`
         );
 

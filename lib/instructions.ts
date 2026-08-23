@@ -1,4 +1,4 @@
-import { ALL_AGENCIES_FROM, DATA_START, REGIME_CHANGE } from "./constants";
+import { ALL_AGENCIES_FROM, DATA_START, DEPARTMENT_CUTOFF, REGIME_CHANGE } from "./constants";
 
 /**
  * 서버 인스트럭션 (PRD FR-8 / AC-8.1).
@@ -10,7 +10,7 @@ export const INSTRUCTIONS = `
 특정 날짜 브리핑은 press_daily_briefing 을 사용하세요.
 
 ■ 제공 범위
-  - ${DATA_START} ~ 현재. 기관·제목·발행일(KST)·원문 URL, 그리고 2026-07-02 이전 자료에 한해 담당부서.
+  - ${DATA_START} ~ 현재. 기관·제목·발행일(KST)·원문 URL, 그리고 ${DEPARTMENT_CUTOFF} 이전 자료에 한해 담당부서.
   - 기관: 공정거래위원회, 한국소비자원, 금융위원회, 금융감독원, 기획재정부, 과학기술정보통신부,
     국토교통부, 산업통상자원부, 행정안전부, 보건복지부, 중소벤처기업부, 문화체육관광부
 

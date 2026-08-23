@@ -15,6 +15,21 @@ export const ALL_AGENCIES_FROM = "2025-12-19";
  */
 export const REGIME_CHANGE = "2026-04-21";
 
+/**
+ * 담당부서(department)를 담고 있던 구 파이프라인이 멈춘 날.
+ * 이 날 이후 자료에는 부서 정보가 없습니다. (PLAN §1-5)
+ */
+export const DEPARTMENT_CUTOFF = "2026-07-02";
+
+/**
+ * press_latest 가 한 번에 실어 보낼 최대 건수.
+ *
+ * 기관당 상한(최대 50)만으로는 12기관 × 50 = 600건까지 나와 press_search 의 limit 100 을
+ * 우회합니다. 실측으로 501건이 약 35,000토큰이었습니다 — 클라이언트 컨텍스트를 통째로
+ * 잡아먹으므로 전체 건수에도 상한을 둡니다. (PLAN §7 "응답 토큰 폭증")
+ */
+export const MAX_LATEST_TOTAL = 200;
+
 /** 수집 정체를 경고로 승격하는 임계일수 (PRD AC-2.2) */
 export const STALE_THRESHOLD_DAYS = 3;
 
@@ -41,5 +56,5 @@ export const PRE_FULL_COVERAGE_WARNING =
 
 /** department 필터 사용 시 고지 (PRD AC-1.4) */
 export const DEPARTMENT_NOTICE =
-  `[주의] 담당부서(department)는 구 파이프라인 전용 필드라 2026-07-02 이전 보도자료에만 ` +
+  `[주의] 담당부서(department)는 구 파이프라인 전용 필드라 ${DEPARTMENT_CUTOFF} 이전 보도자료에만 ` +
   `존재합니다. 이후 자료는 부서 정보가 없어 이 필터에서 제외됩니다.`;

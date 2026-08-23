@@ -5,6 +5,20 @@
  */
 const ENDPOINT = process.argv[2] ?? "http://localhost:3000/mcp";
 
+// 케이스의 날짜는 실행일 기준 상대값으로 잡습니다 — 고정해두면 시간이 지나면서
+// 조용히 0건을 통과로 세고, 커버리지가 사라진 것을 아무도 눈치채지 못합니다.
+const KST = (d) => new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
+}).format(d);
+const shift = (days) => KST(new Date(Date.now() + days * 86_400_000));
+const TODAY = KST(new Date());
+const lastDow = (dow) => {
+  for (let i = 1; i <= 7; i++) {
+    const d = shift(-i);
+    if (new Date(`${d}T00:00:00Z`).getUTCDay() === dow) return d;
+  }
+};
+
 let id = 0;
 let sessionId = null;
 
@@ -49,17 +63,21 @@ const approxTokens = (s) => Math.round(s.length / 2.2); // 한글 혼합 텍스�
 const cases = [
   ["press_list_agencies", {}],
   ["press_search", { query: "가계부채", limit: 5 }],
-  ["press_search", { query: "금융", agencies: ["금융위원회", "fss"], from: "2026-06-01", to: "2026-06-30", limit: 20 }],
+  ["press_search", { query: "금융", agencies: ["금융위원회", "fss"], from: shift(-30), to: TODAY, limit: 20 }],
   ["press_search", { query: "존재하지않는키워드xyz", limit: 5 }],
+  ["press_search", { query: "*", limit: 3 }],                       // 와일드카드 누출 회귀
   ["press_search", { query: "인사", from: "2025-01-01", to: "2025-06-30", limit: 5 }],
-  ["press_search", { agencies: ["없는기관"], limit: 3 }],
+  ["press_search", { agencies: ["없는기관"], limit: 3 }],            // 전체 조회로 넓어지면 안 됨
+  ["press_search", { agencies: ["없는기관", "fsc"], limit: 3 }],
   ["press_latest", { days: 3, limit_per_agency: 2 }],
+  ["press_latest", { days: 30, limit_per_agency: 50 }],              // 기관별 상한 정확도
   ["press_get", { source_url: null }],
-  ["press_daily_briefing", { date: "2026-08-19" }],
-  ["press_daily_briefing", { date: "2026-08-15" }],
+  ["press_daily_briefing", { date: shift(-1) }],
+  ["press_daily_briefing", { date: lastDow(6) }],                    // 직전 토요일
   ["press_stats", { group_by: "agency" }],
-  ["press_stats", { from: "2026-03-01", to: "2026-05-31", group_by: "month" }],
-  ["press_coverage", { from: "2026-07-20", to: "2026-08-20" }],
+  ["press_stats", { from: shift(-90), to: TODAY, group_by: "month" }],
+  ["press_coverage", {}],
+  ["press_coverage", { from: shift(-30), to: shift(-1) }],
 ];
 
 const run = async () => {
