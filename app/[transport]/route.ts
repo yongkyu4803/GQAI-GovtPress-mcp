@@ -164,10 +164,14 @@ const handler = createMcpHandler(
           "최근 N일간 발행된 보도자료를 기관별 상한을 두고 반환합니다. " +
           "'오늘/최근 정부 발표' 같은 질문에 사용하세요. 응답에 최신 수집일과 정체 경고가 포함됩니다. " +
           `전체 반환은 ${MAX_LATEST_TOTAL}건까지이며, 넘치면 기관별로 고르게 줄이고 그 사실을 고지합니다 — ` +
-          "더 많이 필요하면 기간·기관을 좁히거나 press_search 로 페이지네이션하세요.",
+          "더 많이 필요하면 기간·기관을 좁히거나 press_search 로 페이지네이션하세요. " +
+          "수집은 하루 뒤에 들어오므로 오늘분은 대개 아직 없습니다.",
         inputSchema: z.object({
           agencies: agenciesField,
-          days: z.number().int().min(1).max(30).default(1).describe("오늘부터 거슬러 볼 일수"),
+          days: z.number().int().min(1).max(30).default(2).describe(
+            "오늘부터 거슬러 볼 일수. 기본 2 — 수집이 하루 뒤에 들어오므로 1로 두면 " +
+            "아직 수집되지 않은 오늘만 보게 되어 정상 운영 중에도 0건이 나옵니다."
+          ),
           limit_per_agency: z.number().int().min(1).max(50).default(20).describe("기관당 최대 건수"),
         }),
         annotations: { readOnlyHint: true, openWorldHint: false },
@@ -215,18 +219,30 @@ const handler = createMcpHandler(
           // 본문을 먼저 읽는 쪽이 "정부 발표가 없었다"로 잘못 요약합니다.
           const workdays = [];
           for (let d = from; d <= today; d = addDays(d, 1)) if (!isSaturday(d)) workdays.push(d);
+          const lastOn = collection?.target_date ?? null;
 
           let body: string;
           if (staleDays !== null && staleDays >= STALE_THRESHOLD_DAYS) {
             body =
               `결과 0건 — 이 구간에 발행이 없었다는 뜻이 아니라, 수집되지 않았습니다.\n` +
-              `  - 수집이 ${staleDays}일째 정체되어 있습니다 (최신 수집일 ${collection!.target_date}). ` +
+              `  - 수집이 ${staleDays}일째 정체되어 있습니다 (최신 수집일 ${lastOn}). ` +
               `${from} ~ ${today} 구간은 아직 수집 대상에 들어오지 않았습니다.\n` +
               `  - 이 시점의 실제 정부 발표 여부는 이 서버로 판단할 수 없습니다. 각 기관 홈페이지를 확인하세요.`;
+          } else if (lastOn && from > lastOn) {
+            // 정체는 아니지만 요청 구간 전체가 마지막 수집일보다 뒤인 경우.
+            // 수집이 하루 뒤에 들어오므로 오늘만 조회하면 정상 운영 중에도 매일 여기로 옵니다.
+            body =
+              `결과 0건 — 이 구간은 아직 수집되지 않았습니다. 발행이 없었다는 뜻이 아닙니다.\n` +
+              `  - 수집은 하루 뒤에 들어옵니다. 최신 수집일은 ${lastOn} 이고, 요청 구간(${from} ~ ${today})은 그 이후입니다.\n` +
+              `  - days=${diffDays(today, lastOn) + 1} 이상으로 다시 조회하면 수집된 자료를 볼 수 있습니다.`;
           } else if (workdays.length === 0) {
             body = `${from} ~ ${today} 구간은 토요일뿐입니다 — 토요일은 발행이 거의 없는 날(하루 평균 1.8건)이라 0건이 정상입니다.`;
           } else {
-            body = explainEmpty({ from, to: today, codes, terms: [] });
+            const base = explainEmpty({ from, to: today, codes, terms: [] });
+            // 구간 일부가 아직 수집 전이면, 그 기간의 발행 여부는 단정할 수 없습니다.
+            body = lastOn && today > lastOn
+              ? `${base}\n  - 참고: ${addDays(lastOn, 1)} ~ ${today} 는 아직 수집 전이라, 이 기간의 발행 여부는 알 수 없습니다.`
+              : base;
           }
           return textResult(compose(body, notices));
         }
@@ -258,7 +274,13 @@ const handler = createMcpHandler(
         const r = await getRelease({ id, sourceUrl: source_url });
         if (!r) {
           return textResult(
-            compose(`해당 보도자료를 찾을 수 없습니다 (${id ?? source_url}).\n  - id/URL 오타이거나, 수집 범위(${DATA_START}~) 밖일 수 있습니다.`, [])
+            compose(
+              `해당 보도자료를 찾을 수 없습니다 (${id ?? source_url}).\n  - id/URL 오타이거나, 수집 범위(${DATA_START}~) 밖일 수 있습니다.`,
+              // 못 찾은 쪽이야말로 고지가 필요합니다 — id 가 틀렸을 뿐 url 은 멀쩡할 수 있습니다.
+              bothGiven
+                ? [`[주의] id 와 source_url 을 함께 주셔서 id 로만 조회했고 source_url 은 쓰지 않았습니다. source_url 만 남기고 다시 호출해 보세요.`]
+                : []
+            )
           );
         }
 
