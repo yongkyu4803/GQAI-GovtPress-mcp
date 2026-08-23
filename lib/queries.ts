@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { getSupabase } from "./supabase";
 import { AGENCY_CODES } from "./agencies";
 import { MAX_LATEST_TOTAL, VIEW } from "./constants";
 import { decodeEntities } from "./text";
@@ -62,7 +62,7 @@ export type SearchParams = {
 export async function searchReleases(
   p: SearchParams
 ): Promise<{ rows: PressRelease[]; total: number; terms: string[] }> {
-  let q = supabase.from(VIEW).select(COLUMNS, { count: "exact" });
+  let q = getSupabase().from(VIEW).select(COLUMNS, { count: "exact" });
 
   // 공백으로 나눈 모든 낱말이 제목에 포함되어야 합니다 (AND). 어순에 자유롭게 매칭됩니다.
   const terms = (p.query ?? "").trim().split(/\s+/).filter(Boolean);
@@ -106,7 +106,7 @@ export async function latestReleases(p: {
 
   const perAgency = await Promise.all(
     codes.map(async (code) => {
-      const { data, error } = await supabase
+      const { data, error } = await getSupabase()
         .from(VIEW)
         .select(COLUMNS)
         .eq("agency_code", code)
@@ -145,7 +145,7 @@ export async function latestReleases(p: {
 // FR-3 단건
 // ─────────────────────────────────────────────────────────────
 export async function getRelease(by: { id?: string; sourceUrl?: string }): Promise<PressRelease | null> {
-  let q = supabase.from(VIEW).select(COLUMNS);
+  let q = getSupabase().from(VIEW).select(COLUMNS);
   if (by.id) q = q.eq("id", by.id);
   else if (by.sourceUrl) q = q.eq("source_url", by.sourceUrl);
   else return null;
@@ -159,7 +159,7 @@ export async function getRelease(by: { id?: string; sourceUrl?: string }): Promi
 // FR-4 일별 브리핑
 // ─────────────────────────────────────────────────────────────
 export async function releasesOn(date: string, agencies?: string[]): Promise<PressRelease[]> {
-  let q = supabase.from(VIEW).select(COLUMNS).eq("published_on", date);
+  let q = getSupabase().from(VIEW).select(COLUMNS).eq("published_on", date);
   if (agencies?.length) q = q.in("agency_code", agencies);
 
   const { data, error } = await q.order("agency_code").order("title").limit(1000);
@@ -180,7 +180,7 @@ export type AgencySummary = {
 };
 
 export async function agencySummary(): Promise<AgencySummary[]> {
-  const { data, error } = await supabase.rpc("press_agency_summary");
+  const { data, error } = await getSupabase().rpc("press_agency_summary");
   if (error) fail("기관 요약 조회", error);
   return (data ?? []) as AgencySummary[];
 }
@@ -196,7 +196,7 @@ export async function statsBy(p: {
   groupBy: "agency" | "day" | "week" | "month";
   agencies?: string[];
 }): Promise<StatRow[]> {
-  const { data, error } = await supabase.rpc("press_stats", {
+  const { data, error } = await getSupabase().rpc("press_stats", {
     p_from: p.from ?? null,
     p_to: p.to ?? null,
     p_group_by: p.groupBy,
@@ -210,7 +210,7 @@ export async function statsBy(p: {
 // FR-7 커버리지 / 수집 건전성
 // ─────────────────────────────────────────────────────────────
 export async function missingDays(from: string, to: string): Promise<string[]> {
-  const { data, error } = await supabase.rpc("press_missing_days", { p_from: from, p_to: to });
+  const { data, error } = await getSupabase().rpc("press_missing_days", { p_from: from, p_to: to });
   if (error) fail("미수집일 조회", error);
   return ((data ?? []) as { missing_on: string }[]).map((r) => r.missing_on);
 }
@@ -224,7 +224,7 @@ export type AgencyFailure = {
 };
 
 export async function agencyFailures(from: string, to: string): Promise<AgencyFailure[]> {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabase()
     .from("govt_press_release_collection_agencies")
     .select("collection_id,agency_code,agency_name,error_message,created_at")
     .eq("success", false)
@@ -245,7 +245,7 @@ export async function agencyFailures(from: string, to: string): Promise<AgencyFa
  * 기관 단위 성패는 agencyFailures() 로 확인합니다.
  */
 export async function lastCollection(): Promise<{ target_date: string | null; saved_at: string; total_items: number } | null> {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabase()
     .from("govt_press_release_collections")
     .select("target_date,saved_at,total_items")
     .order("saved_at", { ascending: false })
@@ -257,7 +257,7 @@ export async function lastCollection(): Promise<{ target_date: string | null; sa
 
 /** 구 파이프라인의 마지막 성공 시각. DEPARTMENT_CUTOFF 이후 정지 상태입니다. (PLAN §1-5) */
 export async function legacyLastSuccess(): Promise<string | null> {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabase()
     .from("gov_release_logs")
     .select("timestamp")
     .eq("success", true)
