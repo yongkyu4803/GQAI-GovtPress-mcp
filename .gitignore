@@ -42,3 +42,7 @@ next-env.d.ts
 
 # 템플릿은 커밋합니다 (실제 키 없음)
 !.env.example
+
+# 백필 도구가 읽는 Supabase service_role 키
+scripts/backfill/.svc
+scripts/backfill/bf_*.json
