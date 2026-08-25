@@ -2,6 +2,7 @@
  * 기관 마스터.
  * govt_agencies 테이블이 비어 있어(0행) 코드 상수로 관리합니다.
  * startedOn 은 통합 뷰 실측 최초 발행일 (PRD §5-1).
+ * 2026-08-26 백필로 12개 기관 모두 2025-01 첫 주까지 소급됐습니다.
  */
 export type Agency = {
   code: string;
@@ -11,18 +12,18 @@ export type Agency = {
 };
 
 export const AGENCIES: readonly Agency[] = [
-  { code: "kca", nameKo: "한국소비자원", startedOn: "2025-11-11" },
-  { code: "ftc", nameKo: "공정거래위원회", startedOn: "2025-11-12" },
-  { code: "fsc", nameKo: "금융위원회", startedOn: "2025-11-13" },
-  { code: "fss", nameKo: "금융감독원", startedOn: "2025-11-13" },
-  { code: "molit", nameKo: "국토교통부", startedOn: "2025-12-09" },
-  { code: "msit", nameKo: "과학기술정보통신부", startedOn: "2025-12-10" },
-  { code: "mois", nameKo: "행정안전부", startedOn: "2025-12-11" },
-  { code: "motie", nameKo: "산업통상자원부", startedOn: "2025-12-11" },
-  { code: "mohw", nameKo: "보건복지부", startedOn: "2025-12-12" },
-  { code: "mcst", nameKo: "문화체육관광부", startedOn: "2025-12-15" },
-  { code: "mss", nameKo: "중소벤처기업부", startedOn: "2025-12-18" },
-  { code: "moef", nameKo: "기획재정부", startedOn: "2025-12-19" },
+  { code: "kca", nameKo: "한국소비자원", startedOn: "2025-01-02" },
+  { code: "ftc", nameKo: "공정거래위원회", startedOn: "2025-01-02" },
+  { code: "fsc", nameKo: "금융위원회", startedOn: "2025-01-02" },
+  { code: "fss", nameKo: "금융감독원", startedOn: "2025-01-02" },
+  { code: "molit", nameKo: "국토교통부", startedOn: "2025-01-01" },
+  { code: "msit", nameKo: "과학기술정보통신부", startedOn: "2025-01-01" },
+  { code: "mois", nameKo: "행정안전부", startedOn: "2025-01-01" },
+  { code: "motie", nameKo: "산업통상자원부", startedOn: "2025-01-01" },
+  { code: "mohw", nameKo: "보건복지부", startedOn: "2025-01-01" },
+  { code: "mcst", nameKo: "문화체육관광부", startedOn: "2025-01-02" },
+  { code: "mss", nameKo: "중소벤처기업부", startedOn: "2025-01-03" },
+  { code: "moef", nameKo: "기획재정부", startedOn: "2025-01-01" },
 ] as const;
 
 export const AGENCY_CODES = AGENCIES.map((a) => a.code);

@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 
 import { AGENCIES } from "@/lib/agencies";
-import { ALL_AGENCIES_FROM, DATA_START, DEPARTMENT_CUTOFF } from "@/lib/constants";
+import { BACKFILL_END, DATA_START, DEPARTMENT_CUTOFF } from "@/lib/constants";
 import { agencySummary, lastCollection } from "@/lib/queries";
 import CopyButton from "./copy-button";
 
@@ -120,8 +120,9 @@ export default async function Home() {
             </p>
           )}
           <p className="lede" style={{ marginTop: "1.15rem", marginBottom: 0 }}>
-            {DATA_START}부터 하루 단위로 수집합니다. 기관마다 수집 시작일이 달라, 12개 기관이 모두
-            갖춰지는 것은 {ALL_AGENCIES_FROM}부터입니다.
+            {DATA_START}부터 수록합니다. {BACKFILL_END}까지는 기관 게시판을 소급 수집해 채운
+            구간이고, 이후는 하루 단위 수집분입니다. 일 단위 수집에는 누락이 섞여 있어(2026-07
+            실측 약 5%) 건수는 하한으로 보세요.
           </p>
           <div className="agencies">
             {AGENCIES.map((a) => (

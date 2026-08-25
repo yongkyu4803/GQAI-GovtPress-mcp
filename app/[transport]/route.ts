@@ -4,6 +4,8 @@ import { z } from "zod";
 import { AGENCIES, AGENCY_CODES, getAgency, normalizeAgencies } from "@/lib/agencies";
 import {
   ALL_AGENCIES_FROM,
+  BACKFILL_BOUNDARY_WARNING,
+  BACKFILL_END,
   DATA_START,
   DEPARTMENT_CUTOFF,
   DEPARTMENT_NOTICE,
@@ -79,6 +81,8 @@ function unknownAgencyResult(input: string[]) {
 function rangeNotices(from: string, to: string): string[] {
   const out: string[] = [];
   if (spans(from, to, REGIME_CHANGE)) out.push(REGIME_WARNING);
+  // 소급 수집 구간과 일 단위 수집 구간을 함께 보면 수집 방식 차이가 건수에 섞입니다.
+  if (spans(from, to, BACKFILL_END)) out.push(BACKFILL_BOUNDARY_WARNING);
   if (from < ALL_AGENCIES_FROM) out.push(PRE_FULL_COVERAGE_WARNING);
   return out;
 }
@@ -371,8 +375,9 @@ const handler = createMcpHandler(
           compose(
             `수집 대상 12개 기관 (총 ${total}건)\n형식: 코드 / 기관명 / 누적 건수 / 수집기간 / 커버 일수\n\n${lines}`,
             [
-              `[주의] 기관마다 수집 시작일이 다릅니다. 12개 기관이 모두 갖춰지는 것은 ${ALL_AGENCIES_FROM}부터이며, ` +
-              `그 이전 구간으로 기관 간 발행량을 비교하면 안 됩니다.`,
+              `[주의] ${BACKFILL_END} 까지는 기관 게시판을 소급 수집해 채운 구간이고 이후는 일 단위 ` +
+              `수집분입니다. 일 단위 수집에는 누락이 섞여 있어(2026-07 실측 약 5%) 누적 건수는 ` +
+              `하한으로 보세요.`,
             ]
           )
         );
