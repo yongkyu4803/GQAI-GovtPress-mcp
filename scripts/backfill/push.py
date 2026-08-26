@@ -32,24 +32,55 @@ def rows_from(files):
                             "data_source": src}
     return list(out.values())
 
-def existing_keys(lo, hi):
-    """이미 뷰에 있는 (기관, 날짜, 정규화 제목) 집합.
+# 게시판 상세 URL 에서 글 고유번호를 뽑는다. 운영 수집기는 같은 글에 조회 파라미터가 더 붙은
+# URL 을 저장하고 있어(ftc·mohw 등) 문자열 비교로는 하나도 안 맞는다. 고유번호로 맞추면
+# 발행일이 어긋나 있어도 같은 글로 인식하고, 제목이 같은 별개 글을 잘못 합치지도 않는다.
+ID_PAT = {
+    "ftc":   r"nttSn=(\d+)",           "fsc":  r"/no010101/(\d+)",
+    "fss":   r"nttId=(\d+)",           "moef": r"searchNttId=([A-Za-z0-9_]+)",
+    "molit": r"[?&]id=(\d+)",          "motie": r"/(\d+)/view",
+    "mois":  r"nttId=(\d+)",           "mohw": r"list_no=(\d+)",
+    "mcst":  r"pSeq=(\d+)",            "mss":  r"bcIdx=(\d+)",
+    "msit":  r"nttSeqNo=(\d+)",        "kca":  r"[?&]no=(\d+)",
+}
 
-    기존 파이프라인이 넣은 행은 id 꼬리가 난수라 결정적 id 규칙으로 걸러지지 않는다.
-    이미 있는 자료를 다시 넣으면 원본 테이블에만 중복이 쌓이므로(뷰는 ±1일 규칙으로 가려준다)
-    적재 전에 제목 기준으로 한 번 더 거른다."""
-    keys, step = set(), 1000
-    off = 0
+def board_id(code, url):
+    pat = ID_PAT.get(code)
+    if not pat: return None
+    m = re.search(pat, url or "")
+    return f"{code}:{m.group(1)}" if m else None
+
+def title_key(t): return re.sub(r"[^0-9a-z가-힣]", "", (t or "").lower())
+
+def existing_index(lo, hi):
+    """이미 뷰에 있는 자료의 색인. (고유번호 집합, (기관,제목)→날짜들)
+
+    기존 행은 id 꼬리가 난수라 결정적 id 규칙으로 걸러지지 않는다. 고유번호를 못 뽑는
+    행(korea.kr 링크 등)만 제목+날짜로 보조 판정한다."""
+    ids, titles = set(), {}
+    step, off = 1000, 0
     while True:
-        u = (f"{BASE}/rest/v1/press_releases_unified?select=agency_code,published_on,title"
+        u = (f"{BASE}/rest/v1/press_releases_unified?select=agency_code,published_on,title,source_url"
              f"&published_on=gte.{lo}&published_on=lte.{hi}&limit={step}&offset={off}")
         req = urllib.request.Request(u, headers={"apikey": KEY, "Authorization": f"Bearer {KEY}"})
-        rows = json.load(urllib.request.urlopen(req, timeout=60))
+        rows = json.load(urllib.request.urlopen(req, timeout=90))
         for r in rows:
-            keys.add((r["agency_code"], r["published_on"], re.sub(r"[^0-9a-z가-힣]", "", r["title"].lower())))
+            bid = board_id(r["agency_code"], r["source_url"])
+            if bid: ids.add(bid)
+            titles.setdefault((r["agency_code"], title_key(r["title"])), []).append(r["published_on"])
         if len(rows) < step: break
         off += step
-    return keys
+    return ids, titles
+
+def already_have(row, kst_date, ids, titles):
+    bid = board_id(row["agency_code"], row["source_url"])
+    if bid and bid in ids: return True
+    # 고유번호로 못 맞춘 경우에만 제목으로 본다. ±1일은 통합 뷰가 어차피 하나로 합치는
+    # 범위라, 넣어봐야 원본 테이블에 보이지 않는 중복만 쌓인다.
+    d0 = datetime.date.fromisoformat(kst_date)
+    for d in titles.get((row["agency_code"], title_key(row["title"])), []):
+        if abs((datetime.date.fromisoformat(d) - d0).days) <= 1: return True
+    return False
 
 def post(rows):
     req = urllib.request.Request(f"{BASE}/rest/v1/govt_press_releases?on_conflict=id",
@@ -64,12 +95,15 @@ if __name__ == "__main__":
     dry = "--dry" in sys.argv
     rows = rows_from(files)
     if "--skip-existing" in sys.argv and rows:
-        kst = [ (r, (datetime.datetime.fromisoformat(r["published_at"]) + datetime.timedelta(hours=9)).date().isoformat()) for r in rows ]
+        kst = [(r, (datetime.datetime.fromisoformat(r["published_at"]) + datetime.timedelta(hours=9)).date().isoformat())
+               for r in rows]
         lo, hi = min(d for _, d in kst), max(d for _, d in kst)
-        have = existing_keys(lo, hi)
+        # 발행일이 어긋난 행까지 잡으려면 조회 구간을 며칠 넓혀야 한다
+        wide_lo = (datetime.date.fromisoformat(lo) - datetime.timedelta(days=10)).isoformat()
+        wide_hi = (datetime.date.fromisoformat(hi) + datetime.timedelta(days=10)).isoformat()
+        ids, titles = existing_index(wide_lo, wide_hi)
         before = len(rows)
-        rows = [r for r, d in kst
-                if (r["agency_code"], d, re.sub(r"[^0-9a-z가-힣]", "", r["title"].lower())) not in have]
+        rows = [r for r, d in kst if not already_have(r, d, ids, titles)]
         print(f"이미 있는 {before - len(rows)}건 제외")
     dates = sorted({r["published_at"][:10] for r in rows})
     print(f"적재 대상 {len(rows)}건 · {len(dates)}일 · {dates[0]}~{dates[-1]}" if rows else "대상 없음")

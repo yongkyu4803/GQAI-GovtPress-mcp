@@ -16,8 +16,13 @@ python3 bf2.py 2025-03-01 2025-03-31 fss-board    # 금감원은 게시판이 AP
 python3 bf2.py 2025-03-01 2025-03-25 kkr-molit    # 국토부 2025-08-25 이전은 korea.kr 로만
 python3 dedup_sim.py                              # 병합 영향 예측
 python3 push.py bf_2025-03.json --dry             # 적재 대상 확인
-python3 push.py bf_2025-03.json --skip-existing   # 이미 있는 자료는 제목 기준으로 제외
+python3 push.py bf_2025-03.json --skip-existing   # 이미 있는 자료 제외 (게시판 고유번호 기준)
 ```
+
+`--skip-existing` 은 URL 에서 게시판 고유번호(`nttSn`, `list_no`, `nttSeqNo` …)를 뽑아 대조합니다.
+운영 수집기는 같은 글을 조회 파라미터가 더 붙은 URL 로 저장하고 있어(공정위·복지부는 문자열
+일치가 0건) 제목·날짜로 맞추면 있는 자료를 결손으로 오인합니다. 고유번호를 못 뽑는 행
+(korea.kr 링크 등)만 제목+날짜(±1일)로 보조 판정합니다.
 
 `push.py` 는 같은 디렉터리의 `.svc` 파일에서 Supabase service_role 키를 읽습니다.
 **이 파일은 저장소에 두지 마세요** (`.gitignore` 에 등록돼 있습니다).
