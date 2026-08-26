@@ -3,14 +3,13 @@ import { z } from "zod";
 
 import { AGENCIES, AGENCY_CODES, getAgency, normalizeAgencies } from "@/lib/agencies";
 import {
-  ALL_AGENCIES_FROM,
   BACKFILL_BOUNDARY_WARNING,
   BACKFILL_END,
   DATA_START,
   DEPARTMENT_CUTOFF,
   DEPARTMENT_NOTICE,
   MAX_LATEST_TOTAL,
-  PRE_FULL_COVERAGE_WARNING,
+  PARTIAL_RANGE_NOTICE,
   REGIME_CHANGE,
   REGIME_WARNING,
   SEARCH_NOTICE,
@@ -77,13 +76,29 @@ function unknownAgencyResult(input: string[]) {
   );
 }
 
+/**
+ * data_source 를 사람이 읽을 말로 바꿉니다.
+ *
+ * 예전에는 "현행/구 파이프라인" 을 표시했는데, 백필분은 2025년 자료인데도 현행 테이블에
+ * 들어가 "현행 파이프라인" 으로 찍혔습니다. 언제 수집됐는지가 아니라 어디서 받았는지가
+ * 사용자에게 쓸모 있는 정보입니다.
+ */
+function sourceLabel(dataSource: string): string {
+  switch (dataSource) {
+    case "html": return "기관 게시판";
+    case "rss": return "기관 RSS 피드";
+    case "api": return "기관 openAPI";
+    case "korea.kr": return "정책브리핑(korea.kr)";
+    default: return dataSource;
+  }
+}
+
 /** 조회 구간이 해석 함정을 건드리면 경고를 답니다. */
 function rangeNotices(from: string, to: string): string[] {
   const out: string[] = [];
   if (spans(from, to, REGIME_CHANGE)) out.push(REGIME_WARNING);
   // 소급 수집 구간과 일 단위 수집 구간을 함께 보면 수집 방식 차이가 건수에 섞입니다.
   if (spans(from, to, BACKFILL_END)) out.push(BACKFILL_BOUNDARY_WARNING);
-  if (from < ALL_AGENCIES_FROM) out.push(PRE_FULL_COVERAGE_WARNING);
   return out;
 }
 
@@ -143,6 +158,7 @@ const handler = createMcpHandler(
         // rangeNotices 는 붙이지 않습니다 — 두 경고 모두 *발행량 비교*에 대한 것이라
         // press_stats(FR-6 AC-6.1/6.3)의 몫이고, 목록 조회에는 해당 사항이 없습니다.
         // from 을 생략하면 DATA_START 로 대체돼 사실상 모든 검색에 무조건 발동하기도 했습니다.
+        if (from && from < DATA_START) notices.push(PARTIAL_RANGE_NOTICE(from));
         if (department) notices.push(DEPARTMENT_NOTICE);
         notices.push(SEARCH_NOTICE);
 
@@ -295,7 +311,7 @@ const handler = createMcpHandler(
           r.department ? `담당부서: ${r.department}` : null,
           `원문: ${r.source_url}`,
           `id: ${r.id}`,
-          `수집: ${r.pipeline === "current" ? "현행" : "구"} 파이프라인 / ${r.data_source}`,
+          `출처: ${sourceLabel(r.data_source)}`,
         ].filter(Boolean).join("\n");
 
         return textResult(
@@ -339,8 +355,14 @@ const handler = createMcpHandler(
 
         if (!rows.length) {
           const body = isSaturday(target)
-            ? `${formatDateWithDow(target)}에는 발행된 보도자료가 없습니다. 토요일은 발행이 거의 없는 날(하루 평균 1.8건)이라 0건이 정상이며, 수집 누락으로 보기 어렵습니다.`
-            : explainEmpty({ from: target, to: target, codes, terms: [] });
+            ? `${formatDateWithDow(target)}에는 발행된 보도자료가 없습니다. 토요일은 발행이 거의 없는 날(하루 평균 1.5건)이라 0건이 정상이며, 수집 누락으로 보기 어렵습니다.`
+            : codes.length || target < DATA_START
+              ? explainEmpty({ from: target, to: target, codes, terms: [] })
+              // 평일 0건은 공휴일일 수도, 수집이 빠진 것일 수도 있습니다. 둘을 구분해 주지
+              // 못하면 모델이 "그날 정부가 아무것도 발표하지 않았다" 로 단정합니다.
+              : `${formatDateWithDow(target)}에 수록된 보도자료가 없습니다.\n` +
+                `  - 공휴일이거나 일요일이면 정상입니다 (일요일 하루 평균 7.5건, 공휴일은 그보다 적습니다).\n` +
+                `  - 평일인데 0건이면 수집이 빠졌을 수 있습니다 — press_coverage 로 그날 수집 이력을 확인하세요.`;
           return textResult(compose(body, notices));
         }
 
@@ -375,9 +397,8 @@ const handler = createMcpHandler(
           compose(
             `수집 대상 12개 기관 (총 ${total}건)\n형식: 코드 / 기관명 / 누적 건수 / 수집기간 / 커버 일수\n\n${lines}`,
             [
-              `[주의] ${BACKFILL_END} 까지는 기관 게시판을 소급 수집해 채운 구간이고 이후는 일 단위 ` +
-              `수집분입니다. 일 단위 수집에는 누락이 섞여 있어(2026-07 실측 약 5%) 누적 건수는 ` +
-              `하한으로 보세요.`,
+              `[주의] ${BACKFILL_END} 까지는 기관 게시판과 전수 대조해 결손을 메웠습니다. 이후 ` +
+              `일 단위 수집분에는 누락이 섞이므로(메우기 전 실측 월 0~5%) 누적 건수는 하한으로 보세요.`,
             ]
           )
         );
@@ -406,6 +427,7 @@ const handler = createMcpHandler(
         const rows = await statsBy({ from, to, groupBy: group_by, agencies: codes });
 
         notices.push(...rangeNotices(from ?? DATA_START, to ?? todayKst()));
+        if (from && from < DATA_START) notices.push(PARTIAL_RANGE_NOTICE(from));
 
         if (!rows.length) {
           return textResult(compose(explainEmpty({ from, to, codes, terms: [] }), notices));
