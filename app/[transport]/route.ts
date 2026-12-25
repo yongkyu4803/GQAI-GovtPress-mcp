@@ -17,6 +17,7 @@ import {
 } from "@/lib/constants";
 import { compose, formatDateWithDow, formatGrouped, formatList, textResult } from "@/lib/format";
 import { INSTRUCTIONS } from "@/lib/instructions";
+import { withUsage } from "@/lib/usage";
 import {
   agencyFailures,
   agencySummary,
@@ -545,4 +546,18 @@ const handler = createMcpHandler(
   }
 );
 
-export { handler as GET, handler as POST, handler as DELETE };
+const recordedHandler = withUsage(
+  "press",
+  [
+    "press_search",
+    "press_latest",
+    "press_get",
+    "press_daily_briefing",
+    "press_list_agencies",
+    "press_stats",
+    "press_coverage",
+  ],
+  handler
+);
+
+export { recordedHandler as GET, recordedHandler as POST, recordedHandler as DELETE };
