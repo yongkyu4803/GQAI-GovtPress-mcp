@@ -378,7 +378,7 @@ const handler = createMcpHandler(
       "press_list_agencies",
       {
         title: "기관 목록",
-        description: "수집 대상 12개 기관의 코드·한글명·누적 건수·수집 시작일·최신 발행일을 반환합니다.",
+        description: `수집 대상 ${AGENCIES.length}개 기관의 코드·한글명·누적 건수·수집 시작일·최신 발행일을 반환합니다.`,
         inputSchema: z.object({}),
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
@@ -396,7 +396,7 @@ const handler = createMcpHandler(
 
         return textResult(
           compose(
-            `수집 대상 12개 기관 (총 ${total}건)\n형식: 코드 / 기관명 / 누적 건수 / 수집기간 / 커버 일수\n\n${lines}`,
+            `수집 대상 ${AGENCIES.length}개 기관 (총 ${total}건)\n형식: 코드 / 기관명 / 누적 건수 / 수집기간 / 커버 일수\n\n${lines}`,
             [
               `[주의] ${BACKFILL_END} 까지는 기관 게시판과 전수 대조해 결손을 메웠습니다. 이후 ` +
               `일 단위 수집분에는 누락이 섞이므로(메우기 전 실측 월 0~5%) 누적 건수는 하한으로 보세요.`,
@@ -520,7 +520,7 @@ const handler = createMcpHandler(
           const sample = failures[0]?.error_message;
           parts.push(`\n## 기관별 수집 실패 (${failures.length}건)\n${detail}` + (sample ? `\n  최근 오류: ${sample.slice(0, 200)}` : ""));
         } else {
-          parts.push(`\n## 기관별 수집 실패\n  없음 — 구간 내 12개 기관 모두 정상 수집되었습니다.`);
+          parts.push(`\n## 기관별 수집 실패\n  없음 — 구간 내 수집 실패 기록이 없습니다.`);
         }
 
         const notices: string[] = [];

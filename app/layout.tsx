@@ -34,7 +34,7 @@ const mono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "govtpress-mcp — 정부 보도자료 색인",
   description:
-    "대한민국 12개 정부기관 보도자료를 제목 수준으로 색인하는 읽기 전용 MCP 서버. 기관·제목·발행일·원문 URL을 제공합니다.",
+    "대한민국 13개 정부기관 보도자료를 제목 수준으로 색인하는 읽기 전용 MCP 서버. 기관·제목·발행일·원문 URL을 제공합니다.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
