@@ -1,6 +1,6 @@
 # govtpress-mcp
 
-대한민국 13개 정부기관 보도자료를 조회하는 **읽기 전용 MCP 서버**입니다.
+대한민국 20개 정부기관 보도자료를 조회하는 **읽기 전용 MCP 서버**입니다.
 Next.js App Router + [mcp-handler](https://www.npmjs.com/package/mcp-handler) 로 구현하고 Vercel에 배포합니다.
 
 - 기획: [PRD.md](./PRD.md) · 설계/구현 계획: [PLAN.md](./PLAN.md)
@@ -16,8 +16,8 @@ Next.js App Router + [mcp-handler](https://www.npmjs.com/package/mcp-handler) �
 | | |
 |---|---|
 | 수집 기간 | 2025-01-01 ~ 현재 (일 단위 갱신) |
-| 총 건수 | 약 22,000건 |
-| 기관 | 13개 (2025-01 첫 주부터 13개 전부) |
+| 총 건수 | 약 31,000건 |
+| 기관 | 20개 (2025-01 첫 주부터. 이후 출범한 기획예산처·기후에너지환경부·방송미디어통신위원회는 출범일부터) |
 | 수집 방식 | 2026-08-25 까지 기관 게시판과 전수 대조 완료, 이후는 일 단위 수집 |
 | 날짜 기준 | KST (Asia/Seoul), `YYYY-MM-DD` |
 
@@ -26,7 +26,8 @@ Next.js App Router + [mcp-handler](https://www.npmjs.com/package/mcp-handler) �
 `ftc` 공정거래위원회 · `kca` 한국소비자원 · `fsc` 금융위원회 · `fss` 금융감독원 ·
 `moef` 기획재정부 · `msit` 과학기술정보통신부 · `molit` 국토교통부 · `motie` 산업통상자원부 ·
 `mois` 행정안전부 · `mohw` 보건복지부 · `mss` 중소벤처기업부 · `mcst` 문화체육관광부 ·
-`moe` 교육부
+`moe` 교육부 · `mpb` 기획예산처 · `mcee` 기후에너지환경부 · `moel` 고용노동부 ·
+`mafra` 농림축산식품부 · `opm` 국무조정실 · `kmcc` 방송미디어통신위원회 · `pipc` 개인정보보호위원회
 
 ---
 

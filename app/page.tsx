@@ -45,7 +45,7 @@ export default async function Home() {
         <div>
           <h1 className="wordmark">govtpress-mcp</h1>
           <p className="tagline">
-            대한민국 13개 정부기관 보도자료를
+            대한민국 20개 정부기관 보도자료를
             <br />
             제목 수준으로 색인하는 MCP 서버
           </p>

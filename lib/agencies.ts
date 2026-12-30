@@ -4,6 +4,7 @@
  * startedOn 은 통합 뷰 실측 최초 발행일 (PRD §5-1).
  * 2026-08-26 백필로 기존 12개 기관이 2025-01 첫 주까지 소급됐습니다.
  * 교육부(moe)는 2026-12-28 에 추가했고, 같은 날 게시판 전체를 2025-01 까지 소급했습니다.
+ * 2026-12-30 에 7개 기관을 추가하고 2025-01(이후 출범한 기관은 출범일)까지 소급했습니다.
  */
 export type Agency = {
   code: string;
@@ -26,6 +27,13 @@ export const AGENCIES: readonly Agency[] = [
   { code: "mss", nameKo: "중소벤처기업부", startedOn: "2025-01-03" },
   { code: "moef", nameKo: "기획재정부", startedOn: "2025-01-01" },
   { code: "moe", nameKo: "교육부", startedOn: "2025-01-01" },
+  { code: "mpb", nameKo: "기획예산처", startedOn: "2026-01-02" },
+  { code: "mcee", nameKo: "기후에너지환경부", startedOn: "2025-10-01" },
+  { code: "moel", nameKo: "고용노동부", startedOn: "2025-01-01" },
+  { code: "mafra", nameKo: "농림축산식품부", startedOn: "2025-01-01" },
+  { code: "opm", nameKo: "국무조정실", startedOn: "2025-01-01" },
+  { code: "kmcc", nameKo: "방송미디어통신위원회", startedOn: "2025-10-01" },
+  { code: "pipc", nameKo: "개인정보보호위원회", startedOn: "2025-01-01" },
 ] as const;
 
 export const AGENCY_CODES = AGENCIES.map((a) => a.code);
