@@ -9,8 +9,8 @@ import json, sys, glob, hashlib, datetime, urllib.request, os, re
 BASE = "https://rxwztfdnragffxbmlscf.supabase.co"
 KEY = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".svc")).read().strip()
 NAME = {"fsc":"금융위원회","fss":"금융감독원","ftc":"공정거래위원회","kca":"한국소비자원",
-        "mcst":"문화체육관광부","moef":"기획재정부","mohw":"보건복지부","mois":"행정안전부",
-        "molit":"국토교통부","motie":"산업통상자원부","msit":"과학기술정보통신부","mss":"중소벤처기업부"}
+        "mcst":"문화체육관광부","moef":"재정경제부","mohw":"보건복지부","mois":"행정안전부",
+        "molit":"국토교통부","motie":"산업통상부","msit":"과학기술정보통신부","mss":"중소벤처기업부"}
 # 파일 안의 키는 '수집 경로' 이름이다. 기관 코드와 data_source 로 각각 옮긴다.
 ALIAS = {"kkr-molit": ("molit", "korea.kr"),   # 정책브리핑 보완분
          "fss-board": ("fss", "html")}         # 금감원 게시판 (openAPI 할당량 우회)

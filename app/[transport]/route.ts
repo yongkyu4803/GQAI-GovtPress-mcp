@@ -1,7 +1,7 @@
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 
-import { AGENCIES, AGENCY_CODES, getAgency, normalizeAgencies } from "@/lib/agencies";
+import { AGENCIES, AGENCY_CODES, agencyLabel, getAgency, normalizeAgencies } from "@/lib/agencies";
 import {
   BACKFILL_BOUNDARY_WARNING,
   BACKFILL_END,
@@ -65,7 +65,7 @@ function resolveAgencies(input?: string[]): {
 
 /** 기관을 하나도 해석하지 못했을 때의 응답. 전체 조회로 넓히지 않고 여기서 끝냅니다. */
 function unknownAgencyResult(input: string[]) {
-  const list = AGENCIES.map((a) => `  ${a.code.padEnd(6)} ${a.nameKo}`).join("\n");
+  const list = AGENCIES.map((a) => `  ${a.code.padEnd(6)} ${agencyLabel(a)}`).join("\n");
   return textResult(
     compose(
       `기관을 인식하지 못했습니다: ${input.join(", ")}\n` +
@@ -388,8 +388,8 @@ const handler = createMcpHandler(
 
         const lines = AGENCIES.map((a) => {
           const s = byCode.get(a.code);
-          if (!s) return `  ${a.code.padEnd(6)} ${a.nameKo} — 데이터 없음`;
-          return `  ${a.code.padEnd(6)} ${a.nameKo} · ${s.total}건 · ${s.first_on} ~ ${s.last_on} · ${s.days_covered}일`;
+          if (!s) return `  ${a.code.padEnd(6)} ${agencyLabel(a)} — 데이터 없음`;
+          return `  ${a.code.padEnd(6)} ${agencyLabel(a)} · ${s.total}건 · ${s.first_on} ~ ${s.last_on} · ${s.days_covered}일`;
         }).join("\n");
 
         const total = summary.reduce((n, s) => n + Number(s.total), 0);
@@ -442,7 +442,11 @@ const handler = createMcpHandler(
           buckets.set(r.bucket, b);
         }
 
-        const label = (k: string) => (group_by === "agency" ? `${getAgency(k)?.nameKo ?? k} (${k})` : k);
+        const label = (k: string) => {
+          if (group_by !== "agency") return k;
+          const a = getAgency(k);
+          return `${a ? agencyLabel(a) : k} (${k})`;
+        };
         const entries = [...buckets.entries()];
         if (group_by === "agency") entries.sort((a, b) => (b[1].current + b[1].legacy) - (a[1].current + a[1].legacy));
         else entries.sort((a, b) => a[0].localeCompare(b[0]));

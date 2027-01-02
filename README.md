@@ -24,7 +24,7 @@ Next.js App Router + [mcp-handler](https://www.npmjs.com/package/mcp-handler) �
 ### 대상 기관
 
 `ftc` 공정거래위원회 · `kca` 한국소비자원 · `fsc` 금융위원회 · `fss` 금융감독원 ·
-`moef` 기획재정부 · `msit` 과학기술정보통신부 · `molit` 국토교통부 · `motie` 산업통상자원부 ·
+`moef` 재정경제부(2026-01-02 이전 기획재정부) · `msit` 과학기술정보통신부 · `molit` 국토교통부 · `motie` 산업통상부(2025-10-01 이전 산업통상자원부) ·
 `mois` 행정안전부 · `mohw` 보건복지부 · `mss` 중소벤처기업부 · `mcst` 문화체육관광부 ·
 `moe` 교육부 · `mpb` 기획예산처 · `mcee` 기후에너지환경부 · `moel` 고용노동부 ·
 `mafra` 농림축산식품부 · `opm` 국무조정실 · `kmcc` 방송미디어통신위원회 · `pipc` 개인정보보호위원회
